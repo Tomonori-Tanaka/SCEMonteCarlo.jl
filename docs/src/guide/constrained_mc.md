@@ -261,6 +261,18 @@ about the magnetization direction in the **isotropic** model (measurable with
 [`run_mc`](@ref) on the isotropic part; see the
 [theory page](../theory/constrained_mc.md)).
 
+The two-ion ``m^2`` is a mean-field law: beyond it the exponent is ``2 +
+\langle\mathbf u_i\cdot\mathbf u_j\rangle/\langle\mathbf u_i^2\rangle`` at low
+temperature (the transverse spin-wave correlation of the bond), which depends on
+the exchange: the correction is small for long-ranged exchange, but the
+exponent is about 2.3 for nearest-neighbour exchange on a simple-cubic lattice. The package's manual
+benchmark G21 (`bench/validate_cmc_scaling.jl`, results in the "Manual
+validation" section of the decision record) measures exactly this on 12³ spins:
+single-ion uniaxial ``n = 2.9950(5)`` and cubic ``9.959(4)`` against the
+Callen–Callen 3 and 10, the nearest-neighbour two-ion term ``2.299`` against the
+spin-wave 2.288, and Mryasov's 9:1 two-ion + single-ion mix ``2.365`` (not the
+``m^{2.1}`` quoted for FePt, whose exchange is long-ranged).
+
 Three things to know:
 
 - **Disjointness and coverage are not enforced.** A subset that is empty (for

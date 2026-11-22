@@ -597,8 +597,8 @@ The index of every gate symbol used in this record, the tests, and the mutation
 record. Files are under `test/unit/` (fixtures and test-side oracles in
 `fixtures_cmc.jl`); a testset name is given by its prefix when one file holds
 several. Statistical gates state their tolerance as measured σ with headroom
-(the rows and the seeds are in the test files). G8, G9, G11, and G12 are manual
-(not CI): "Manual validation" below. G10 is not assigned.
+(the rows and the seeds are in the test files). G8, G9, G11, G12, and G21 are
+manual (not CI): "Manual validation" below. G10 is not assigned.
 
 | Gate | Test file | Testset | Oracle | Mutations it kills |
 |---|---|---|---|---|
@@ -840,3 +840,101 @@ weight). Notes:
 - The `M∥′ ≤ 0` leak is loud in this implementation independently of G8: the
   next proposal throws on `M·n̂ ≤ 0` and the Jacobian takes `log` of the ratio.
   G8 adds that a silent variant would be visible statistically.
+
+### G21 — literature reproduction: the temperature scaling of K (`validate_cmc_scaling.jl`)
+
+Run 2026-11-22, package HEAD `3215c73` (the script uncommitted at run time;
+`src/` untouched), SCEFitting `4d2f86e`, Julia 1.12.7, macOS 15.7 arm64 (Apple
+M4), `julia -t 4`, 133 min wall; log
+`docs/specs/261121-constrained-mc/research/validation-logs/g21.log`.
+
+*Question.* Does `run_cmc` reproduce the known low-temperature exponents of
+`K_eff(T) ∝ mⁿ` — the Callen–Callen `m³` (uniaxial) and `m¹⁰` (cubic) single-ion
+laws that Asselin et al. reproduced with the same method, and Mryasov et al.'s
+two-ion / single-ion decomposition of FePt (`references/mryasov2005-fept.md`)?
+
+*Models* (sc nearest-neighbour Heisenberg ferromagnet `J Σ_bonds e·e′`, `J = −1`,
+plus `K0 = 1e-3 |J|` of anisotropy): B1 `−K Σ (e^z)²`; B2 `−(K_c/2) Σ (x⁴ + y⁴ +
+z⁴)` (an `l = 4` body-1 term); B3 `−d₂ Σ_{i≠j NN} e_i^z e_j^z` (`l = 1 ⊗ 1` pairs,
+`6d₂ = K0`; its isotropic part shifts `J` by `d₂/3`, left in); B4 = 0.9 K0 of B3's
+two-ion term + 0.1 K0 of B1's single-ion term (Mryasov's 9:1), with the two
+partial torques (`torque_observable`). Every Hamiltonian was checked before any
+MC against a hand-written Cartesian energy (energy differences on 120
+configurations ≤ 2.1e-14 relative; `total_torque` against rigid-rotation central
+differences ≤ 6.3e-9 relative; uniform-state torque = the bare constant to
+1.9e-12).
+
+*Oracle / references* (fixed before the campaign, in the script header). To
+first order in the anisotropy `K_eff/K` is the average of the bare term's
+harmonic over the isotropic constrained measure: `⟨P_l(e·n̂)⟩` for single-ion
+terms and the bond average `⟨(3(e_i·n̂)(e_j·n̂) − e_i·e_j)/2⟩` for the two-ion term.
+At leading order in `T` the first gives `n = l(l+1)/2` (3, 10) for any exchange;
+the second gives `n₂ = 2 + ⟨u_i·u_j⟩/⟨u_i²⟩`, which depends on the exchange: for
+nearest-neighbour exchange on the `L³` sc lattice (q ≠ 0 spin waves),
+`n₂ = 2 + C_L/W_L` with `W_L = N⁻¹Σ_{q≠0} 1/(1−γ_q)`, `C_L = N⁻¹Σ_{q≠0}
+γ_q/(1−γ_q)`: 2.2880 at `L = 12` (2.3405 for `L → ∞`, Watson's integral). The
+literature `m²` of the two-ion part is the mean-field value (`f₂ ~ M²`), exact
+only for infinite-range exchange (Mryasov's FePt exchange is long-ranged). So
+B3, the B4 two-ion part, and the B4 total (`0.9 n₂ + 0.3 = 2.3592`) are gated
+against the spin-wave values, and the literature values are reported with that
+deviation predicted in advance.
+
+*Protocol.* sc 12³ (N = 1728), weights `:uniform`; constraint θ = π/4, φ = 0 (B1,
+B3, B4) and θ = π/8 in the xz plane (B2), as Asselin; `K_eff = −⟨ê_φ·T⟩` per spin
+(uniaxial, two-ion) and `K_c,eff = −2⟨ê_φ·T⟩` (cubic), both reducing to the bare
+constant at `T = 0`; `m = :M_par`. kT/|J| = 0.05 … 1.20 (19 points, m = 0.988 …
+0.583, from a pilot that printed m(T) only), one carried-over ladder per lane,
+2000 + 20000 sweeps per temperature, `measure_interval` 5, 8 duplicate lanes;
+error bars from the lane spread (`std/√8`), never from binning. Fit: per lane, a
+weighted line `log(K_eff/K) = a + n log m` over the window (pooled m ≥ 0.85; ≥
+0.90 for B2 — where the local slope of the Callen–Callen `Î_{l+1/2}(L⁻¹(m))`
+model stays within 4 % / 6 % of its asymptote); `n`, `a` = lane means, σ = lane
+spread/√8. Pass: `|n − n_ref| ≤ 3σ + Δ_n` and `|e^a − 1| ≤ 3σ_a + Δ_a`, with the
+curvature allowance of the `Î` model in the same window, doubled (`Δ_n = 0.072`,
+`Δ_a = 0.004` for `l = 2`, also used for the two-ion and mixed fits; `Δ_n = 0.43`,
+`Δ_a = 0.015` for `l = 4`). O(K²) check: B1 at kT = 0.42 repeated with K0/2.
+
+| Benchmark | n (window fit) | n_ref (gate) | literature | e^a = K_eff(m→1)/K | Verdict |
+|---|---|---|---|---|---|
+| B1 uniaxial | 2.9950 ± 0.0005 | 3 | 3 (Callen–Callen) | 0.99994(1) | **PASS** |
+| B2 cubic | 9.9593 ± 0.0035 | 10 | 10 (Callen–Callen) | 0.99948(9) | **PASS** |
+| B3 two-ion | 2.2990 ± 0.0002 | 2.2880 (spin wave) | 2 (mean field) | 1.00014(1) | **PASS** (literature value off by 0.30, as predicted) |
+| B4 total | 2.3650 ± 0.0004 | 2.3592 | 2.1 (Mryasov Eq. 9) | 1.00009(1) | **PASS** (literature off by 0.27, as predicted) |
+| B4 two-ion part | 2.2976 ± 0.0004 | 2.2880 | 2 | 1.00014(1) | **PASS** |
+| B4 single-ion part | 2.9945 ± 0.0004 | 3 | 3 | 0.99990(1) | **PASS** |
+
+Other results: the O(K²) check gives K_eff/K = 0.71366(26) (K0) vs 0.71364(27)
+(K0/2), +0.07σ; the B4 partial torques plus the exchange torque equal the total
+to ≤ 1.1e-13 relative on 28 configurations (every lane's final state and 20
+near-ordered ones) and the binned means to ≤ 7e-13; `K_eff/K` agrees with the
+in-run O(K) average (`⟨P₂⟩`, `⟨P₄⟩`, the bond average, or B4's 0.9/0.1 mix) to
+≤ 5e-4 relative everywhere except the three hottest B2 points (≤ 9e-3, where
+`K_c,eff/K_c ≤ 0.035`); health: mean residual ≤ 6e-13, acceptance 0.50 ± 0.01,
+adapted step 0.17–0.83, drift ≤ 1.5e-10, no warnings. Local slopes `d log K /
+d log m` (lane mean of adjacent-temperature pairs): B1 3.00 at m ≈ 0.98, 2.95 at
+0.85, 2.80 at 0.76, 2.61 at 0.61; B2 10.00, 9.44, 8.52, 6.76 at the same m; B3
+2.29 at 0.98 rising to 2.32 at 0.80 and 2.27 at 0.61; B4 2.36 throughout
+0.98–0.75, 2.30 at 0.61. The single-ion slopes follow the `Î` model's curvature
+(model: 2.89 / 8.74 at m = 0.85), so the window fits sit just below the
+asymptote (B1 −0.005, B2 −0.041) and the quadratic-in-log m fits on the pooled
+means give 3.011 and 10.041.
+
+Caveats:
+
+- The exponents are tested, not T_c or absolute K; the two-ion references are
+  for this exchange and this size (n₂ moves from 2.277 at L = 10 to 2.341 for
+  L → ∞; one size was run). The measured 2.299 sits 0.011 above the leading-order
+  value at L = 12, within the curvature allowance; nothing here separates that
+  offset from higher-order spin-wave terms.
+- The statistical errors are far below the curvature allowances, so the gates
+  are set by the stated systematic model (the `Î` curvature, doubled, and the
+  same allowance as a heuristic for the two-ion fits); a fit against the bare
+  literature value fails by 9σ (B1), 12σ (B2), and 12σ (B4 single-ion) on
+  statistics alone, which is that curvature, not a defect.
+- `max |⟨n̂·T⟩|/σ` over the 152 lane-temperature points of a benchmark reached
+  3.7 (B1) and 3.3 (B4) against an exact zero: within what 152 draws give (p ≈
+  0.03 for 3.7), and consistent with the G12 note that per-lane binning errors
+  can be somewhat optimistic — which is why this campaign takes every error from
+  the lane spread.
+- Cost: 0.59 µs per site-sweep per lane on the l ≤ 2 models; the `l = 4` cubic
+  term is about 2.9× slower (B2 alone 61 min).

@@ -80,6 +80,7 @@ julia --project=bench -t 4 bench/validate_cmc_manybody.jl        [nsamp_ref] [sw
 julia --project=bench -t 4 bench/validate_cmc_linear_response.jl [sweeps]               # G9,  ~3 min
 julia --project=bench -t 4 bench/validate_cmc_histogram.jl       [sweeps_hist] [sweeps] # G11, ~2.5 min
 julia --project=bench -t 4 bench/validate_cmc_smoke.jl           [n] [sweeps] [l02_dir] [seed] # G12, ~7 min
+julia --project=bench -t 4 bench/validate_cmc_scaling.jl         [--full] [--bench=B1,…] [--data=FILE] # G21, ~30 s quick / ~2.2 h full
 ```
 
 - **G8** (`validate_cmc_manybody.jl`) — 3- and 4-body fixtures (two of them odd
@@ -97,6 +98,14 @@ julia --project=bench -t 4 bench/validate_cmc_smoke.jl           [n] [sweeps] [l
   note) plus a synthetic space-group-adapted anisotropy; θ scan in the a–c plane
   with lanes, two weight choices, symmetry / closed-path / partial-torque checks,
   timing.
+- **G21** (`validate_cmc_scaling.jl`) — literature reproduction: the exponent of
+  `K_eff(T) ∝ mⁿ` on an sc nearest-neighbour ferromagnet for single-ion uniaxial
+  (Callen–Callen `m³`), cubic (`m¹⁰`), nearest-neighbour two-ion, and a 9:1
+  two-ion + single-ion mix (Mryasov's FePt decomposition, with partial torques).
+  Each Hamiltonian is first checked against a hand-written Cartesian energy and
+  finite-difference torques; the two-ion references are the spin-wave values
+  `2 + ⟨u_i·u_j⟩/⟨u²⟩` (the literature `m²` is mean-field). The default is a quick
+  6³ run; `--full` is the recorded 12³ campaign.
 
 ## Recording results
 

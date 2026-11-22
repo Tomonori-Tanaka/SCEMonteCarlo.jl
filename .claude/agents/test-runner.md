@@ -42,7 +42,7 @@ Selection guide:
 - GPU device validation (CUDA) is **not** local: `bench/bench_gpu.jl` /
   `bench_gpu_pt.jl` on the cluster, recorded in `.claude/bench_log.md`.
 - Constrained-MC statistical validation (`bench/validate_cmc_*.jl`, G8 / G9 /
-  G11 / G12, minutes each) is manual, not part of any `make` target; run it
+  G11 / G12, minutes each; G21 `--full` ~2.2 h) is manual, not part of any `make` target; run it
   only when the parent asks.
 - `SCEMC_TEST_VERBOSE=1 make test-unit` prints every row of the constrained-MC
   statistical gates (value, exact, σ, dev/σ) and the gates' diagnostics (G1,

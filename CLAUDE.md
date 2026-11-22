@@ -349,9 +349,11 @@ references for 3- and 4-body models, ~4 min), G9
 `validate_cmc_linear_response.jl` (the O(K) identity, ~3 min), G11
 `validate_cmc_histogram.jl` (unconstrained histograms, ~2.5 min), G12
 `validate_cmc_smoke.jl` (the Nd₂Fe₁₄B l02 refit plus a synthetic anisotropy,
-~7 min); usage in `bench/README.md`, last results (2026-11-21) in the
-"Manual validation" section of `docs/specs/constrained-mc.md`. Re-run them
-after any change to the pair move, the sweep, or the torque.
+~7 min), G21 `validate_cmc_scaling.jl` (literature exponents of `K_eff ∝ mⁿ`,
+~30 s quick / ~2.2 h with `--full`); usage in `bench/README.md`, last results
+(2026-11-21, G21 2026-11-22) in the "Manual validation" section of
+`docs/specs/constrained-mc.md`. Re-run them after any change to the pair move,
+the sweep, or the torque (G21 quick only; `--full` on request).
 
 ## Git
 

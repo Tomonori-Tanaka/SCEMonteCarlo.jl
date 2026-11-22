@@ -23,6 +23,7 @@ copyrighted files. Drop PDFs into `papers/` locally; they stay on your machine.
 - [`toga2016-weighted-cmc.md`](toga2016-weighted-cmc.md) — Toga 2016, weighted CMC for Nd₂Fe₁₄B — unequal-moment compensation.
 - [`ellis2017-hybrid-cmc.md`](ellis2017-hybrid-cmc.md) — Ellis 2017, hybrid CMC — partly constrained sampling, direct torque fits.
 - [`gong2019-ndfeb-anisotropy.md`](gong2019-ndfeb-anisotropy.md) — Gong 2019, Nd₂Fe₁₄B K(T) — torque integration and K1–K3 fits.
+- [`mryasov2005-fept.md`](mryasov2005-fept.md) — Mryasov 2005, FePt spin Hamiltonian — two-ion anisotropy and the M^2.1 law (scaling benchmark G21).
 
 ### Web resources / sites
 - <name> — <url> — <what it's good for>.

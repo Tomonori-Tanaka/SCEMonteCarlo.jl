@@ -34,3 +34,7 @@ The sampler of `docs/specs/constrained-mc.md` (M1–M3) and the torque identity
 - App. B proves ergodicity for equal moments only.
 - Fig. 3's x-axis unit "[K]" is a typo for radians; the sign of Fig. 1's torque
   depends on the (unstated) rotation plane.
+- The package reproduces the paper's bulk scaling check (Sec. IV, Fig. 2: torque
+  at θ = 45° uniaxial and 22.5° cubic, `K_eff` vs `M` on log–log axes): gate G21,
+  `bench/validate_cmc_scaling.jl`, exponents 2.9950(5) and 9.959(4) on sc 12³.
+  Asselin used 16000 spins and ~50000 CMC steps per point.

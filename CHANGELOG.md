@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **Constrained-MC literature reproduction, gate G21** (2026-11-22):
+  `bench/validate_cmc_scaling.jl` (manual, not CI) measures the exponent of
+  `K_eff(T) ∝ mⁿ` on an sc 12³ ferromagnet — single-ion uniaxial 2.9950(5) and
+  cubic 9.959(4) (Callen–Callen 3 and 10), nearest-neighbour two-ion 2.299
+  (spin-wave 2.288; the literature `m²` is mean-field), and Mryasov's 9:1
+  two-ion + single-ion mix 2.365 with partial torques 2.298 / 2.995. All pass
+  their pre-registered gates; results in `docs/specs/constrained-mc.md`,
+  "Manual validation". New literature note `references/mryasov2005-fept.md`.
+
 - **The cubic-Heisenberg tutorial states the tiling-template contract**
   (2026-08-24). Its one-atom `AllImages` basis is a template, not a model of the
   reference cell: both ends of a self-image pair carry the same spin there, so the
