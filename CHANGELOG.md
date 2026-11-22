@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two-ion + single-ion mix 2.365 with partial torques 2.298 / 2.995. All pass
   their pre-registered gates; results in `docs/specs/constrained-mc.md`,
   "Manual validation". New literature note `references/mryasov2005-fept.md`.
+  Extension G21b (`--bench=B5,B6,B7`): spreading the two-ion term over 26 and 122
+  neighbours moves its exponent to 2.178 and 2.084 (spin-wave predictions 2.172,
+  2.081 at L = 12) and the 9:1 mix to 2.172 (prediction 2.173), confirming the
+  range dependence predicted before the run.
 
 - **The cubic-Heisenberg tutorial states the tiling-template contract**
   (2026-08-24). Its one-atom `AllImages` basis is a template, not a model of the

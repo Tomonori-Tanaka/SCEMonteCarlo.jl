@@ -46,6 +46,8 @@ ordered pairs `i ≠ j`.
   small for long-ranged exchange (as in the paper's FePt model) but 0.34 for
   nearest-neighbour exchange on the simple-cubic lattice (Watson integral) — the
   value the package's B3 benchmark reproduces. So `3 − α` is exchange-dependent;
-  it is not a universal law.
+  it is not a universal law. It also depends on the range of `d_ij` (Eq. (7)
+  ties it to the range of the Fe–Pt exchange `J_iν`): G21b measures 2.18 and 2.08 for a two-ion
+  term over 26 and 122 neighbours with NN exchange on 12³ spins.
 - K₁ here is defined from the internal energy, not the free energy; the two agree
   to first order in the anisotropy (Asselin et al. 2010 make the same remark).

@@ -80,7 +80,7 @@ julia --project=bench -t 4 bench/validate_cmc_manybody.jl        [nsamp_ref] [sw
 julia --project=bench -t 4 bench/validate_cmc_linear_response.jl [sweeps]               # G9,  ~3 min
 julia --project=bench -t 4 bench/validate_cmc_histogram.jl       [sweeps_hist] [sweeps] # G11, ~2.5 min
 julia --project=bench -t 4 bench/validate_cmc_smoke.jl           [n] [sweeps] [l02_dir] [seed] # G12, ~7 min
-julia --project=bench -t 4 bench/validate_cmc_scaling.jl         [--full] [--bench=B1,…] [--data=FILE] # G21, ~30 s quick / ~2.2 h full
+julia --project=bench -t 4 bench/validate_cmc_scaling.jl         [--full] [--bench=B1,…] [--data=FILE] # G21, ~30 s quick / ~2.2 h full; G21b: --bench=B5,B6,B7, ~65 min full
 ```
 
 - **G8** (`validate_cmc_manybody.jl`) — 3- and 4-body fixtures (two of them odd
@@ -105,7 +105,10 @@ julia --project=bench -t 4 bench/validate_cmc_scaling.jl         [--full] [--ben
   Each Hamiltonian is first checked against a hand-written Cartesian energy and
   finite-difference torques; the two-ion references are the spin-wave values
   `2 + ⟨u_i·u_j⟩/⟨u²⟩` (the literature `m²` is mean-field). The default is a quick
-  6³ run; `--full` is the recorded 12³ campaign.
+  6³ run; `--full` is the recorded 12³ campaign. **G21b** (`--bench=B5,B6,B7`,
+  not in the default) spreads the two-ion term over 26 and 122 neighbours (and a
+  9:1 mix at 122) to test the predicted range dependence of that exponent;
+  `--timing` and `--verify-only` print the cost or stop after the model checks.
 
 ## Recording results
 

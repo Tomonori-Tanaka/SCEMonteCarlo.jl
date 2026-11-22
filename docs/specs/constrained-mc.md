@@ -938,3 +938,117 @@ Caveats:
   the lane spread.
 - Cost: 0.59 µs per site-sweep per lane on the l ≤ 2 models; the `l = 4` cubic
   term is about 2.9× slower (B2 alone 61 min).
+
+### G21b — the range of the two-ion term (`validate_cmc_scaling.jl --bench=B5,B6,B7`)
+
+Run 2026-11-22, package HEAD `83f1741` (the script edits uncommitted at run
+time; `src/` untouched), SCEFitting `4d2f86e`, Julia 1.12.7, macOS 15.7 arm64
+(Apple M4), `julia -t 4`, 65 min wall; log
+`docs/specs/261121-constrained-mc/research/validation-logs/g21b.log` (the timing
+run that fixed the grid, then the campaign).
+
+*Question.* G21 attributed B3's exponent 2.299 (not Mryasov's `m²`) to the
+transverse spin-wave correlation across the anisotropic bond. That explanation
+predicts more than it was used for: with the exchange kept nearest-neighbour, a
+two-ion term spread over more distant pairs (whose spins are less correlated)
+must bring the exponent toward 2 by a computable amount. G21b tests that
+prediction.
+
+*Models.* G21's exchange plus `E_a = −d Σ_i Σ_{δ∈D} e_i^z e_{i+δ}^z` over the
+full offset set `D = {δ ≠ 0 : |δ|² ≤ r²}` (ordered pairs, uniform `d`, `|D| d =
+K0`, so the `T = 0` constant is `K0` as in B3): B5 `r² = 3`, `|D| = 26` (the first
+three shells); B6 `r² = 9`, `|D| = 122`; B7 = 0.9 K0 of B6's term + 0.1 K0 of B1's
+single-ion term with partial torques. NN (`|D| = 6`) is G21's B3, not rerun. The
+pair term is built as one directed member per `±δ` pair with twice the
+coefficient; the hand-written Cartesian energy sums the full `D`, so that halving
+is checked: energy differences ≤ 5.4e-14 relative, `total_torque` vs
+rigid-rotation central differences ≤ 1.5e-8, uniform-state torque = the bare
+constant to 1.2e-11 (all before any MC). The shells were chosen by cost: a timing
+run (no torque printed) gave 1.39, 1.86, 4.34, 5.37 s per 1000 sweeps of 8 lanes
+for B3, B5, B6, B7; 26 and 122 neighbours split the predicted drop from NN to 2
+into steps of 0.12 and 0.09, far above the expected σ_n.
+
+*Reference* (fixed in the script header before any MC that measured K). As for
+B3, `K_eff/K = 1 − 2δ − ⟨u_i·u_j⟩_D/2` at leading order, so `n₂ = 2 +
+⟨u_i·u_j⟩_D/⟨u_i²⟩`; the transverse spin waves of the NN exchange (q ≠ 0 under
+the constraint, equipartition over `E = 3|J| Σ_q (1 − γ_q)|u_q|²` per component)
+give `⟨u_i·u_{i+δ}⟩ ∝ N⁻¹ Σ_{q≠0} cos(q·δ)/(1 − γ_q)`, hence
+
+`n₂(D) = 2 + Σ_{q≠0} γ^D_q/(1 − γ_q) / Σ_{q≠0} 1/(1 − γ_q)`, `γ^D_q = |D|⁻¹
+Σ_{δ∈D} cos(q·δ)`,
+
+which is B3's `C_L/W_L` for `D` = NN (checked to 1e-12). At `L = 12`: 2.2880 (NN),
+2.1716 (B5), 2.0812 (B6); B7 `0.9·2.0812 + 0.3 = 2.1731`. The isotropic part of
+`z z′` is an extra ferromagnetic exchange `2d/3` per pair, longer-ranged than `J`;
+added to the spin-wave stiffness it moves `n₂` by −1.2e-5 (B5) and −3e-5 (B6, B7)
+— negligible at `K0 = 1e-3|J|`, so it was left in the Hamiltonian and out of the
+gate (the traceless part's spin-wave change is of the same `O(K/J)`, the `O(K²)`
+remainder that G21's K0/2 check bounds).
+
+*Protocol.* G21's (sc 12³, θ = π/4, φ = 0, `K_eff = −⟨ê_φ·T⟩`, 2000 + 20000 sweeps
+per T, 8 lanes, lane-spread errors, per-lane weighted log–log fit over pooled m ≥
+0.85, pass `|n − n_ref| ≤ 3σ_n + 0.072` and `|e^a − 1| ≤ 3σ_a + 0.004`, B7's
+partial-torque identities) **except the temperature grid**, cut for cost before
+the run to 9 points inside the window: kT/|J| = 0.05, 0.10, 0.15, 0.20, 0.25,
+0.30, 0.38, 0.46, 0.55 (m 0.988 … 0.856). Added check, frozen with the rest:
+*nearest reference* — each two-ion-only exponent lies closer to its own `n_ref`
+than to the other ranges' and to 2 (the `Δ_n = 0.072` gate alone would not tell
+B5 from B6, whose `n_ref` differ by 0.090).
+
+| Benchmark | range | \|D\| | n_ref (L = 12) | n (window fit) | n − n_ref | Verdict |
+|---|---|---|---|---|---|---|
+| B3 (G21) | NN | 6 | 2.2880 | 2.2990 ± 0.0002 | +0.0110 | **PASS** |
+| B5 | \|δ\|² ≤ 3 | 26 | 2.1716 | 2.1782 ± 0.0002 | +0.0066 | **PASS** |
+| B6 | \|δ\|² ≤ 9 | 122 | 2.0812 | 2.0841 ± 0.0003 | +0.0029 | **PASS** |
+| B7 total (9:1) | \|δ\|² ≤ 9 | 122 | 2.1731 | 2.1715 ± 0.0003 | −0.0016 | **PASS** |
+| B7 two-ion part | \|δ\|² ≤ 9 | 122 | 2.0812 | 2.0843 ± 0.0003 | +0.0031 | **PASS** |
+| B7 single-ion part | — | — | 3 | 2.9944 ± 0.0003 | −0.0056 | **PASS** |
+
+All `T → 0` intercepts `e^a` are 1 within 1.1e-4; the nearest-reference check
+passes for all three ranges (each measured `n` is 0.084–0.127 from the next
+reference); B7's partial torques plus the exchange torque equal the total to ≤
+3.7e-13 relative on 28 configurations, the binned means to ≤ 6.9e-13;
+`K_eff/K` agrees with the in-run O(K) pair average (over `D`) to ≤ 1.4e-4 relative;
+health: mean residual ≤ 3.5e-14, acceptance 0.50, drift ≤ 2.2e-10, no warnings.
+The local slopes are flat across the window (B5 2.17–2.20, B6 2.08–2.09, B7
+2.16–2.18). Against the literature: the two-ion exponent goes 2.299 → 2.178 →
+2.084 toward Mryasov's `m²`, and the 9:1 mix gives 2.1715, 0.07 above Mryasov's
+`m^2.1` (it was 0.27 above at NN range).
+
+Caveats:
+
+- **The references are for the simulated 12³ lattice, and the bulk values are
+  higher.** The same formula gives, from `L = 12` to 24, 48, 96: NN 2.2880,
+  2.3151, 2.3280, 2.3343 (→ 2.3405, Watson); B5 2.1716, 2.2029, 2.2179, 2.2252;
+  B6 2.0812, 2.1147, 2.1312, 2.1394 — a finite-size shift of about 0.05–0.06 for
+  every range (slightly larger for longer ranges: their `γ^D_q` weights the
+  long-wavelength modes that a small lattice cuts off). So the agreement is with
+  the `L = 12` prediction, and the closeness of the mix to 2.1 is partly a
+  finite-size effect: in bulk, this NN exchange with the 122-neighbour two-ion term
+  would give about `0.9·2.15 + 0.3 ≈ 2.23`. Reaching Mryasov's 2.1 in bulk needs a
+  longer-ranged exchange as well (his FePt exchange extends over 5 unit cells).
+  The script header's draft said the shift grows strongly with the range; that
+  informational sentence was corrected after the run with the numbers above (it
+  never entered a gate).
+- The deviations `n − n_ref` (+0.011, +0.007, +0.003) are all positive and shrink
+  with the range; they are inside the curvature allowance and nothing here
+  separates them from higher-order spin-wave terms. The 3σ statistical part of
+  the allowance is ≤ 0.001, so the gates are again set by the stated systematic
+  `Δ_n`.
+- `max |⟨n̂·T⟩|/σ` (per-lane binning error, against an exact zero) reached 3.93
+  on B6 over 72 lane-temperature points (2.79 B5, 2.56 B7): p ≈ 0.006 for 72 normal
+  draws, a further hint — with G12's and G21's 3.7 — that the per-lane binning
+  errors are somewhat optimistic. No G21b error bar uses them (all come from the
+  lane spread).
+- The grid was cut (9 temperatures, all in the window, vs G21's 12 in the window
+  plus 7 above it), so G21b has no local slopes for m < 0.85.
+- Cost: the campaign took 65 min (B5 527 s, B6 1501 s, B7 1866 s) against the
+  38 min projected from the timing run; the same ~1.7× excess over a short timing
+  run as G21's B3 (61 s per temperature in G21 vs 31 s in this timing run),
+  cause not investigated (no other Julia process was running at the start, but
+  the machine was shared with other sessions and load was not logged). A quick `--bench=B5,B6,B7` run at L = 6 (a smoke test,
+  after the freeze) printed a FAIL of the sample-wise partial-torque identity:
+  1.1e-12 relative against the 1e-12 bound, at kT up to 1.0 where `|T|` is small.
+  The absolute mismatch, ~1e-13, matches the rounding residue of the exchange
+  torque (exactly zero mathematically), so this is summation rounding, not a
+  defect; the bound was left unchanged and the campaign's value is 3.7e-13.

@@ -271,7 +271,11 @@ validation" section of the decision record) measures exactly this on 12³ spins:
 single-ion uniaxial ``n = 2.9950(5)`` and cubic ``9.959(4)`` against the
 Callen–Callen 3 and 10, the nearest-neighbour two-ion term ``2.299`` against the
 spin-wave 2.288, and Mryasov's 9:1 two-ion + single-ion mix ``2.365`` (not the
-``m^{2.1}`` quoted for FePt, whose exchange is long-ranged).
+``m^{2.1}`` quoted for FePt, whose exchange is long-ranged). The correlation
+also depends on the range of the two-ion term itself: spread over 26 and 122
+neighbours (exchange still nearest-neighbour) the exponent falls to ``2.178`` and
+``2.084``, and the 9:1 mix to ``2.172``, as the spin-wave formula predicts for the
+simulated 12³ lattice (G21b; bulk values are about 0.05 higher).
 
 Three things to know:
 

@@ -2,7 +2,9 @@
 # by constrained MC (docs/specs/constrained-mc.md, "Manual validation", row G21).
 #
 #   julia --project=bench -t 4 bench/validate_cmc_scaling.jl [--full] [--bench=B1,B2,B3,B4]
-#                                                           [--pilot] [--data=FILE]
+#                                    [--pilot] [--timing] [--verify-only] [--data=FILE]
+#
+# G21b (the range of the two-ion term, below): `--bench=B5,B6,B7`, not in the default.
 #
 # Default: a quick run (sc 6×6×6, 4 lanes, short chains, ~30 s) that exercises every
 # step; `--full` is the campaign recorded in the decision record (133 min on 4
@@ -114,6 +116,61 @@
 #     configuration by configuration (the final configuration of every lane and 20
 #     near-ordered configurations, public calls, ≤ 1e-12 relative), and the binned
 #     means agree to ≤ 1e-10 relative.
+#
+# G21b — RANGE OF THE TWO-ION TERM (`--bench=B5,B6,B7`; `--timing` prints the cost of
+# the selected models and no torque, `--verify-only` stops after (V1)–(V3)). Fixed
+# before any MC that measured K, from G21's B3 result (n = 2.2990 vs n₂ = 2.2880) and
+# a timing run:
+#   Question: if B3's departure from m² is the transverse spin-wave correlation across
+#     the anisotropic bond, a longer-ranged two-ion term (same NN exchange) must move
+#     the exponent toward 2 by the predicted amount.
+#   Models: the NN exchange of G21 plus E_a = −d Σ_i Σ_{δ∈D} e_i^z e_{i+δ}^z over the
+#     full offset set D = {δ ≠ 0 : |δ|² ≤ r²} (ordered pairs, uniform d, |D| d = K0, so
+#     the T = 0 K_eff is K0 as in B3's 6 d₂ = K0):
+#     B5  r² = 3, |D| = 26 (the 3×3×3 cube: first three shells);
+#     B6  r² = 9, |D| = 122 (shells 1–8 and the 30-site |δ|² = 9 shell);
+#     B7  9:1 mix: 0.9 K0 of B6's two-ion term + 0.1 K0 of B1's single-ion term, with
+#         partial torques (B4's analysis).
+#     NN (|D| = 6) is G21's B3, not rerun. The shells are set by cost (`--timing`, 8
+#     lanes on 4 threads of an Apple M4: 1.39, 1.86, 4.34, 5.37 s per 1000 sweeps for
+#     B3, B5, B6, B7): B6 and B7 cost 2.3–2.9× B5, and together they fit the ~60 min
+#     budget only on a cut grid; |D| = 26 and 122 split the predicted drop from NN to
+#     2 into steps of 0.12 and 0.09, both ≫ the expected σ_n.
+#     Built as one directed member per ±δ pair with 2× the coefficient (half the
+#     instances); (V1)–(V3) check it against `cart_energy`, which sums the full D.
+#   Reference: as for B3, to O(K) K_eff/K is the average of (3(e_i·n̂)(e_j·n̂) −
+#     e_i·e_j)/2 over the pairs of D, = 1 − 2δ − ⟨u_i·u_j⟩_D/2 at leading order, so
+#     n₂ = 2 + ⟨u_i·u_j⟩_D/⟨u_i²⟩. The transverse spin waves of the NN exchange
+#     (constraint ⇒ q ≠ 0; E = 3|J| Σ_q (1 − γ_q)|u_q|² per component, equipartition)
+#     give ⟨u_i·u_{i+δ}⟩ ∝ N⁻¹Σ_{q≠0} cos(q·δ)/(1 − γ_q), hence
+#       n₂(D) = 2 + Σ_{q≠0} γ^D_q/(1 − γ_q) / Σ_{q≠0} 1/(1 − γ_q),
+#       γ^D_q = |D|⁻¹ Σ_{δ∈D} cos(q·δ)   (D = NN gives B3's C_L/W_L),
+#     evaluated at L = 12 (`n2_two_ion`): 2.1716 (B5), 2.0812 (B6); B7 total
+#     0.9·2.0812 + 0.3 = 2.1731, its two-ion part 2.0812, single-ion part 3. The
+#     isotropic part of z z′ (an extra exchange −(2d/3) e·e′ per pair, longer-ranged
+#     than J) changes the spin-wave weights to 1/((1 − γ_q) + (K/9|J|)(1 − γ^D_q)):
+#     printed, it moves n₂ by −1e-5 (B5) and −3e-5 (B6, B7), ≪ σ_n and Δ_n — left in,
+#     not part of the gate (the traceless part's spin-wave change is of the same
+#     O(K/J) and is the O(K²) remainder G21's K0/2 check bounds). For information,
+#     not a reference: L = 48 gives 2.2179 / 2.1312 (NN 2.3280) — the lattice
+#     simulated is L = 12, so only the L = 12 values are references. (Corrected after
+#     the run: the frozen draft said the finite-size shift grows with the range; from
+#     L = 12 to 96 it is 0.046 (NN), 0.054 (B5), 0.058 (B6) — it grows only slightly.)
+#     Literature: Mryasov's m² (two-ion) and m^2.1 (9:1 mix), reported with their
+#     deviations.
+#   Protocol: G21's — sc 12³, weights :uniform, θ = π/4, φ = 0, K_eff = −⟨ê_φ·T⟩,
+#     m = :M_par, 2000 + 20000 sweeps per T, measure_interval 5, R = 8 lanes, lane-
+#     spread errors, the same estimator (per-lane weighted log–log line over the
+#     pooled-m ≥ 0.85 window, n and a = lane means) and pass rule (|n − n_ref| ≤ 3σ_n
+#     + 0.072, |e^a − 1| ≤ 3σ_a + 0.004; B7 also the partial-torque identities) —
+#     EXCEPT the temperature grid, cut for cost to 9 points all inside the window
+#     (G21 B3 pooled m: 0.988 at 0.05 … 0.856 at 0.55): KTS_G21B below. G21's
+#     points above m = 0.85 only fed the reported local slopes.
+#   Added check (frozen with the rest): nearest reference — each two-ion-only exponent
+#     (NN from the G21 log, B5, B6) lies closer to its own n_ref than to the other two
+#     ranges' n_ref and to the mean-field 2. The Δ_n = 0.072 gate alone would not
+#     separate B5 from B6 (their n_ref differ by 0.090); this does. Counts toward the
+#     verdict.
 
 include(joinpath(@__DIR__, "validate_cmc_common.jl"))
 using Printf: Printf
@@ -125,6 +182,8 @@ pf(fmt::String, args...) = print(Printf.format(Printf.Format(fmt), args...))
 
 const FULL = "--full" in ARGS
 const PILOT = "--pilot" in ARGS
+const TIMING = "--timing" in ARGS
+const VERIFY_ONLY = "--verify-only" in ARGS
 const BENCHES = let a = findfirst(s -> startswith(s, "--bench="), ARGS)
     a === nothing ? ["B1", "B2", "B3", "B4"] : split(ARGS[a][9:end], ",")
 end
@@ -154,6 +213,12 @@ const KTS = FULL ?
     [0.05, 0.15, 0.30, 0.42, 0.60, 0.80, 1.00]
 const KT_HALF = 0.42                        # the K0/2 repeat (B1), inside both windows
 const SEED = 2101
+# G21b grid and length (header; fixed from the `--timing` run, before any K was
+# measured): 9 temperatures inside the m ≥ 0.85 window, G21's sweeps.
+const KTS_G21B = FULL ? [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.38, 0.46, 0.55] : KTS
+const SWEEPS_G21B = (SWEEPS_THERM, SWEEPS_MEASURE)
+# the recorded G21 B3 window fit (g21.log), for the G21b nearest-reference check
+const G21_B3_N = (2.2990, 0.0002)
 
 # Spin-wave and Î-model references (header): n_ref per benchmark part, the curvature
 # allowances, the fit windows.
@@ -169,6 +234,40 @@ function n2_spin_wave(L)
     return 2 + C / W
 end
 const N2 = n2_spin_wave(L)
+
+# G21b: the two-ion term over a bond set D (all offsets δ ≠ 0 with |δ|² ≤ r², the full
+# ±-symmetric set), uniform d per ordered pair, |D| d = K. Cutoffs |δ|² per benchmark.
+const RANGE_R2 = Dict("B5" => 3, "B6" => 9, "B7" => 9)
+const TWO_ION = ("B3", "B5", "B6")              # two-ion only
+const MIXES = ("B4", "B7")                      # 9:1 two-ion + single-ion
+const G21B = ("B5", "B6", "B7")
+
+function offsets(r2::Integer)
+    r = isqrt(r2)
+    return [SVector(a, b, c) for c = -r:r for b = -r:r for a = -r:r
+            if 0 < a^2 + b^2 + c^2 <= r2]
+end
+# one offset of each ±δ pair (the lexicographically positive one)
+half_set(D) = filter(δ -> Tuple(δ) > (0, 0, 0), D)
+const NN = offsets(1)
+
+# n₂ = 2 + Σ_{q≠0} γ^D_q/ε_q / Σ_{q≠0} 1/ε_q (header, G21b), ε_q = (1 − γ_q) +
+# iso (1 − γ^D_q): `iso` = K/(9|J|) adds the isotropic part of the two-ion term (an
+# exchange −(2d/3) e·e′ per pair) to the spin-wave stiffness; iso = 0 is the gate.
+function n2_two_ion(L, D; iso = 0.0)
+    W = C = 0.0
+    for a = 0:(L - 1), b = 0:(L - 1), c = 0:(L - 1)
+        (a, b, c) == (0, 0, 0) && continue
+        γ = (cospi(2a / L) + cospi(2b / L) + cospi(2c / L)) / 3
+        γd = sum(δ -> cospi(2 * (a * δ[1] + b * δ[2] + c * δ[3]) / L), D) / length(D)
+        ε = (1 - γ) + iso * (1 - γd)
+        W += 1 / ε
+        C += γd / ε
+    end
+    return 2 + C / W
+end
+const N2R = Dict(k => n2_two_ion(L, offsets(r2)) for (k, r2) in RANGE_R2)
+
 const REF = Dict("B1" => (lit = 3.0, gate = 3.0, Δn = 0.072, Δa = 0.004, mmin = 0.85),
                  "B2" => (lit = 10.0, gate = 10.0, Δn = 0.43, Δa = 0.015, mmin = 0.90),
                  "B3" => (lit = 2.0, gate = N2, Δn = 0.072, Δa = 0.004, mmin = 0.85),
@@ -177,6 +276,16 @@ const REF = Dict("B1" => (lit = 3.0, gate = 3.0, Δn = 0.072, Δa = 0.004, mmin 
                  "B4:two-ion" => (lit = 2.0, gate = N2, Δn = 0.072, Δa = 0.004,
                                   mmin = 0.85),
                  "B4:single-ion" => (lit = 3.0, gate = 3.0, Δn = 0.072, Δa = 0.004,
+                                     mmin = 0.85),
+                 "B5" => (lit = 2.0, gate = N2R["B5"], Δn = 0.072, Δa = 0.004,
+                          mmin = 0.85),
+                 "B6" => (lit = 2.0, gate = N2R["B6"], Δn = 0.072, Δa = 0.004,
+                          mmin = 0.85),
+                 "B7" => (lit = 3 - ALPHA, gate = ALPHA * N2R["B7"] + 3 * (1 - ALPHA),
+                          Δn = 0.072, Δa = 0.004, mmin = 0.85),
+                 "B7:two-ion" => (lit = 2.0, gate = N2R["B7"], Δn = 0.072, Δa = 0.004,
+                                  mmin = 0.85),
+                 "B7:single-ion" => (lit = 3.0, gate = 3.0, Δn = 0.072, Δa = 0.004,
                                      mmin = 0.85))
 
 # --- the Hamiltonians -----------------------------------------------------------------
@@ -206,35 +315,68 @@ function two_ion_terms(d2::Real)
             for a in AXES for s in (1, -1)]
 end
 
+# G21b: −d Σ_i Σ_{δ∈D} e_i^z e_{i+δ}^z (ordered pairs) as ONE directed member per
+# unordered pair, δ ∈ half_set(D), with twice the coefficient (Σ_i z_i z_{i−δ} =
+# Σ_i z_{i+δ} z_i): half the instances of B3's both-direction form, same energy. The
+# Cartesian oracle below sums the full D, so the halving is checked, not assumed.
+function two_ion_range_terms(d::Real, D)
+    n1 = SCEFitting.Harmonics.N1
+    F = zeros(3, 3)
+    F[2, 2] = 1.0
+    return [MultipoleTerm(-2d / (n1^2 * 4π), 2, [1, 1], [Z0, δ], [1, 1], copy(F))
+            for δ in half_set(D)]
+end
+
 uniaxial(K) = onsite_term(e -> -K * e[3]^2, 2)
 cubic(Kc) = onsite_term(e -> -Kc / 2 * (e[1]^4 + e[2]^4 + e[3]^4), 4)
 
 # Each benchmark: the term groups (name => terms), the Cartesian parameters, the
 # constraint angle, the torque → K conversion, and the bare constants of its parts.
+#
+# `p` feeds `cart_energy`: d2 is B3's NN constant, dr / D the G21b range constant and
+# its full offset set; `bonds` (one offset per unordered pair) the in-run pair average.
 function benchmark(name::AbstractString; K = K0)
     ex = sc_pair_terms(J)
+    nob = SVector{3,Int}[]
     if name == "B1"
         t, res = uniaxial(K)
         return (; groups = ["exchange" => ex, "single-ion" => [t]], res,
-                p = (; J, K1 = K, Kc = 0.0, d2 = 0.0), θ = π / 4,
-                parts = ["total" => K])
+                p = (; J, K1 = K, Kc = 0.0, d2 = 0.0, dr = 0.0, D = nob), θ = π / 4,
+                parts = ["total" => K], bonds = half_set(NN))
     elseif name == "B2"
         t, res = cubic(K)
         return (; groups = ["exchange" => ex, "cubic" => [t]], res,
-                p = (; J, K1 = 0.0, Kc = K, d2 = 0.0), θ = π / 8,
-                parts = ["total" => K])
+                p = (; J, K1 = 0.0, Kc = K, d2 = 0.0, dr = 0.0, D = nob), θ = π / 8,
+                parts = ["total" => K], bonds = half_set(NN))
     elseif name == "B3"
         return (; groups = ["exchange" => ex, "two-ion" => two_ion_terms(K / 6)],
-                res = 0.0, p = (; J, K1 = 0.0, Kc = 0.0, d2 = K / 6), θ = π / 4,
-                parts = ["total" => K])
+                res = 0.0, p = (; J, K1 = 0.0, Kc = 0.0, d2 = K / 6, dr = 0.0, D = nob),
+                θ = π / 4, parts = ["total" => K], bonds = half_set(NN))
     elseif name == "B4"
         t, res = uniaxial((1 - ALPHA) * K)
         return (; groups = ["exchange" => ex, "two-ion" => two_ion_terms(ALPHA * K / 6),
                             "single-ion" => [t]], res,
-                p = (; J, K1 = (1 - ALPHA) * K, Kc = 0.0, d2 = ALPHA * K / 6),
+                p = (; J, K1 = (1 - ALPHA) * K, Kc = 0.0, d2 = ALPHA * K / 6, dr = 0.0,
+                     D = nob),
                 θ = π / 4,
                 parts = ["total" => K, "two-ion" => ALPHA * K,
-                         "single-ion" => (1 - ALPHA) * K])
+                         "single-ion" => (1 - ALPHA) * K], bonds = half_set(NN))
+    elseif name in ("B5", "B6")
+        D = offsets(RANGE_R2[name])
+        d = K / length(D)
+        return (; groups = ["exchange" => ex, "two-ion" => two_ion_range_terms(d, D)],
+                res = 0.0, p = (; J, K1 = 0.0, Kc = 0.0, d2 = 0.0, dr = d, D),
+                θ = π / 4, parts = ["total" => K], bonds = half_set(D))
+    elseif name == "B7"
+        D = offsets(RANGE_R2[name])
+        d = ALPHA * K / length(D)
+        t, res = uniaxial((1 - ALPHA) * K)
+        return (; groups = ["exchange" => ex, "two-ion" => two_ion_range_terms(d, D),
+                            "single-ion" => [t]], res,
+                p = (; J, K1 = (1 - ALPHA) * K, Kc = 0.0, d2 = 0.0, dr = d, D),
+                θ = π / 4,
+                parts = ["total" => K, "two-ion" => ALPHA * K,
+                         "single-ion" => (1 - ALPHA) * K], bonds = half_set(D))
     end
     error("unknown benchmark $name")
 end
@@ -248,7 +390,8 @@ group_terms(b, names) = reduce(vcat, [ts for (g, ts) in b.groups if g in names])
 lin(i, j, k) = 1 + mod(i, L) + L * (mod(j, L) + L * mod(k, L))
 
 # E = J Σ_bonds e·e′ − K1 Σ z² − (Kc/2) Σ (x⁴ + y⁴ + z⁴) − d₂ Σ_{i≠j NN} z z′, every
-# bond visited once (the ordered-pair sum is twice the bond sum).
+# bond visited once (the ordered-pair sum is twice the bond sum); plus the G21b term
+# −d_r Σ_i Σ_{δ∈D} z_i z_{i+δ} over the FULL offset set (every ordered pair visited).
 function cart_energy(cfg, p)
     E = 0.0
     for k = 0:(L - 1), j = 0:(L - 1), i = 0:(L - 1)
@@ -257,6 +400,9 @@ function cart_energy(cfg, p)
         for (di, dj, dk) in ((1, 0, 0), (0, 1, 0), (0, 0, 1))
             f = cfg[lin(i + di, j + dj, k + dk)]
             E += p.J * dot(e, f) - 2 * p.d2 * e[3] * f[3]
+        end
+        for δ in p.D
+            E -= p.dr * e[3] * cfg[lin(i + δ[1], j + δ[2], k + δ[3])][3]
         end
     end
     return E
@@ -318,11 +464,11 @@ end
 
 # --- observables ----------------------------------------------------------------------
 
-const BONDS = [(lin(i, j, k), lin(i + di, j + dj, k + dk))
-               for k = 0:(L - 1), j = 0:(L - 1), i = 0:(L - 1)
-               for (di, dj, dk) in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
+# every unordered pair (i, i + δ) once, δ ∈ `offs` (one offset per ± pair)
+bond_list(offs) = [(lin(i, j, k), lin(i + δ[1], j + δ[2], k + δ[3]))
+                   for k = 0:(L - 1), j = 0:(L - 1), i = 0:(L - 1) for δ in offs]
 
-function scaling_observables(H, c, partials)
+function scaling_observables(H, c, partials, bonds)
     n̂ = c.direction
     P2 = Observable(:P2, 1, (cfg, E, Hr) -> sum(e -> 1.5 * dot(e, n̂)^2 - 0.5, cfg) /
                                             length(cfg))
@@ -330,39 +476,42 @@ function scaling_observables(H, c, partials)
         x2 = dot(e, n̂)^2
         (35 * x2^2 - 30 * x2 + 3) / 8
     end / length(cfg))
-    A2 = Observable(:A2, 1, (cfg, E, Hr) -> sum(BONDS) do (s, t)
+    A2 = Observable(:A2, 1, (cfg, E, Hr) -> sum(bonds) do (s, t)
         (3 * dot(cfg[s], n̂) * dot(cfg[t], n̂) - dot(cfg[s], cfg[t])) / 2
-    end / length(BONDS))
+    end / length(bonds))
     return [cmc_observables(H, c); P2; P4; A2; partials]
 end
 
 # --- one benchmark run ----------------------------------------------------------------
 
-function run_benchmark(name; K = K0, kts = KTS, seed = SEED, label = name)
+function run_benchmark(name; K = K0, kts = KTS, seed = SEED, label = name, nlanes = R,
+                       sweeps_therm = SWEEPS_THERM, sweeps_measure = SWEEPS_MEASURE)
     b = benchmark(name; K = K)
     H = tiled(group_terms(b, first.(b.groups)))
     partials = Observable[]
-    if name == "B4"
+    if name in MIXES
         H2 = tiled(group_terms(b, ["two-ion"]))
         H1 = tiled(group_terms(b, ["single-ion"]))
         partials = [torque_observable(:T_two_ion, H2, H),
                     torque_observable(:T_single_ion, H1, H)]
     end
+    bonds = bond_list(b.bonds)
     con = MagnetizationConstraint(b.θ, 0.0; weights = :uniform)
     veφ(b.θ, 0.0) ≈ SVector(0.0, 1.0, 0.0) || error("ê_φ is not ŷ")
-    t = @elapsed rs = run_cmc(H, fill(con, R); kT = kts .* abs(J),
-                              sweeps_therm = SWEEPS_THERM,
-                              sweeps_measure = SWEEPS_MEASURE,
+    t = @elapsed rs = run_cmc(H, fill(con, nlanes); kT = kts .* abs(J),
+                              sweeps_therm = sweeps_therm,
+                              sweeps_measure = sweeps_measure,
                               measure_interval = MEASURE_INTERVAL,
-                              observables = c -> scaling_observables(H, c, partials),
+                              observables = c -> scaling_observables(H, c, partials,
+                                                                     bonds),
                               seed = seed)
     nT = length(kts)
-    m = [rs[r].points[k].stats[:M_par].mean[1] for r = 1:R, k = 1:nT]
-    lanestat(key, c) = [rs[r].points[k].stats[key].mean[c] for r = 1:R, k = 1:nT]
+    m = [rs[r].points[k].stats[:M_par].mean[1] for r = 1:nlanes, k = 1:nT]
+    lanestat(key, c) = [rs[r].points[k].stats[key].mean[c] for r = 1:nlanes, k = 1:nT]
     Kc = cK(name, b.θ)
     Kparts = Dict{String,Matrix{Float64}}()
     Kparts["total"] = Kc .* lanestat(:torque_frame, 1) ./ b.parts[1][2]
-    if name == "B4"   # ê_φ = ŷ: component 2 of the Cartesian partial torques
+    if name in MIXES   # ê_φ = ŷ: component 2 of the Cartesian partial torques
         Kparts["two-ion"] = Kc .* lanestat(:T_two_ion, 2) ./ (ALPHA * K)
         Kparts["single-ion"] = Kc .* lanestat(:T_single_ion, 2) ./ ((1 - ALPHA) * K)
     end
@@ -376,7 +525,8 @@ function run_benchmark(name; K = K0, kts = KTS, seed = SEED, label = name)
               nTn = maximum(abs(p.stats[:torque_frame].mean[3]) /
                             max(p.stats[:torque_frame].err[3], 1e-300)
                             for r in rs for p in r.points))
-    return (; name, label, b, H, rs, m, Kparts, diag, health, t, kts, K)
+    return (; name, label, b, H, rs, m, Kparts, diag, health, t, kts, K,
+            sweeps = sweeps_therm + sweeps_measure)
 end
 
 # --- analysis -------------------------------------------------------------------------
@@ -411,18 +561,18 @@ function report(run)
     println("\n", "-"^92)
     @printf("%s (%s): wall %.1f s for %d lanes × %d temperatures × %d sweeps\n",
             run.label, join(first.(run.b.groups), " + "), run.t, R, length(run.kts),
-            SWEEPS_THERM + SWEEPS_MEASURE)
+            run.sweeps)
     h = run.health
     pf("  health: max ⟨residual⟩ %.1e, acceptance %.3f–%.3f, step %.3f–%.3f, " *
             "max drift %.1e, max |⟨n̂·T⟩|/σ %.2f\n", h.resid, h.acc..., h.step...,
             h.drift, h.nTn)
     mp, σm = pooled(run.m), lane_σ(run.m)
-    diagkey = run.name == "B2" ? :P4 : run.name == "B3" ? :A2 : :P2
+    diagkey = run.name == "B2" ? :P4 : run.name in TWO_ION ? :A2 : :P2
     println("  kT/|J|   m (pooled)        K_eff/K (pooled)      local slope      " *
             "K/K vs O(K) avg ($(diagkey))")
     Kr = run.Kparts["total"]
     Kp, σK = pooled(Kr), lane_σ(Kr)
-    dg = run.name == "B4" ?
+    dg = run.name in MIXES ?
          ALPHA .* pooled(run.diag.A2) .+ (1 - ALPHA) .* pooled(run.diag.P2) :
          pooled(getfield(run.diag, diagkey))
     for k in eachindex(run.kts)
@@ -436,6 +586,7 @@ function report(run)
                 mp[k], σm[k], Kp[k], σK[k], sl, Kp[k] / dg[k] - 1)
     end
     verdicts = Bool[]
+    fits = Dict{String,Any}()
     for (part, _) in run.b.parts
         key = part == "total" ? run.name : "$(run.name):$part"
         ref = REF[key]
@@ -449,6 +600,7 @@ function report(run)
         okn = abs(f.n - ref.gate) <= 3 * f.σn + ref.Δn
         oka = abs(ea - 1) <= 3 * σea + ref.Δa
         push!(verdicts, okn && oka)
+        fits[key] = f
         pf("  [%-14s] window m ≥ %.2f (%d T, m %.3f–%.3f): n = %.4f ± %.4f " *
                 "(quadratic n₀ %.3f)\n", key, ref.mmin, length(f.win), f.mrange..., f.n,
                 f.σn, f.nq)
@@ -459,7 +611,7 @@ function report(run)
         pf("      T → 0: K_eff(m → 1)/K_bare = %.5f ± %.5f vs allowance 3σ + %.3f" *
                 "  %s\n", ea, σea, ref.Δa, oka ? "ok" : "FAIL")
     end
-    return all(verdicts)
+    return all(verdicts), fits
 end
 
 function b4_identities(run)
@@ -485,8 +637,9 @@ function b4_identities(run)
         wm = max(wm, norm(tot - s) / norm(tot))
     end
     ok = worst <= 1e-12 && wm <= 1e-10
-    pf("  B4 identities: sample-wise |T − ΣT_part|/|T| ≤ %.1e (%d configurations), " *
-            "binned means ≤ %.1e  %s\n", worst, length(cfgs), wm, ok ? "ok" : "FAIL")
+    pf("  %s identities: sample-wise |T − ΣT_part|/|T| ≤ %.1e (%d configurations), " *
+            "binned means ≤ %.1e  %s\n", run.name, worst, length(cfgs), wm,
+            ok ? "ok" : "FAIL")
     return ok
 end
 
@@ -506,6 +659,23 @@ banner("G21 — anisotropy scaling vs m (Callen–Callen, Mryasov two-ion), " *
        "measure_interval $MEASURE_INTERVAL")
 println("K0 = $K0 |J|, J = $J, α = $ALPHA; kT/|J| = $KTS; n₂(spin wave, L = $L) = $N2")
 
+if any(in(G21B), BENCHES) || TIMING
+    println("G21b references (q ≠ 0 lattice sums; gate = iso 0 at L = $L):")
+    pf("  NN check: n₂ over D = NN %.12f vs n2_spin_wave %.12f\n", n2_two_ion(L, NN), N2)
+    for name in ("B5", "B6", "B7")
+        D = offsets(RANGE_R2[name])
+        Kt = name == "B7" ? ALPHA * K0 : K0
+        g = N2R[name]
+        gi = n2_two_ion(L, D; iso = Kt / (9 * abs(J)))
+        g48 = n2_two_ion(48, D)
+        pf("  %s |δ|² ≤ %d, |D| = %3d, d = K/|D| = %.3e: n₂ = %.4f (with the isotropic " *
+           "part %.4f, shift %+.1e; L = 48: %.4f); gate %.4f\n", name, RANGE_R2[name],
+           length(D), Kt / length(D), g, gi, gi - g, g48, REF[name].gate)
+    end
+    pf("  G21b grid kT/|J| = %s, %d + %d sweeps per T\n", string(KTS_G21B),
+       SWEEPS_G21B...)
+end
+
 if PILOT
     t = @elapsed run = run_benchmark("B1")
     println("pilot (B1 model): kT/|J|, pooled m ± σ; wall $(round(t; digits = 1)) s, " *
@@ -522,14 +692,36 @@ println("\nModel verification (before any MC):")
 vok = all(verify(name, benchmark(name)) for name in BENCHES)
 vok = vok && verify("B1 (K0/2)", benchmark("B1"; K = K0 / 2))
 vok || error("model verification failed — no MC run")
+VERIFY_ONLY && exit()
+
+if TIMING   # cost of each selected model at the campaign's lane count; no torque printed
+    println("\ntiming: $R lanes on $(Threads.nthreads()) threads, kT/|J| = 0.30, " *
+            "200 + 1000 sweeps")
+    for name in BENCHES
+        run_benchmark(name; kts = [0.30], sweeps_therm = 20, sweeps_measure = 20)
+        t = @elapsed run_benchmark(name; kts = [0.30], sweeps_therm = 200,
+                                   sweeps_measure = 1000)
+        b = benchmark(name)
+        pf("  %s: %d template terms, %.2f s per 1000 sweeps of %d lanes; one " *
+           "full-length temperature (%d sweeps) ≈ %.0f s\n", name,
+           length(group_terms(b, first.(b.groups))), t / 1.2, R, sum(SWEEPS_G21B),
+           t / 1200 * sum(SWEEPS_G21B))
+    end
+    exit()
+end
 
 allok = true
+allfits = Dict{String,Any}()
 io = DATAFILE === nothing ? nothing : open(DATAFILE, "w")
 io === nothing || println(io, "bench\tpart\tkT\tlane\tm\tK_over_Kbare\tP2\tP4\tA2")
 t_total = @elapsed for name in BENCHES
-    run = run_benchmark(name)
-    ok = report(run)
-    name == "B4" && (ok &= b4_identities(run))
+    run = name in G21B ?
+          run_benchmark(name; kts = KTS_G21B, sweeps_therm = SWEEPS_G21B[1],
+                        sweeps_measure = SWEEPS_G21B[2]) :
+          run_benchmark(name)
+    ok, fits = report(run)
+    merge!(allfits, fits)
+    name in MIXES && (ok &= b4_identities(run))
     io === nothing || write_rows(io, run)
     @printf("  %s verdict: %s\n", name, ok ? "PASS" : "FAIL")
     global allok &= ok
@@ -549,5 +741,29 @@ t_total = @elapsed for name in BENCHES
     end
 end
 io === nothing || close(io)
+# G21b nearest-reference check (header): each two-ion-only exponent must lie closer to
+# its own range's n_ref than to any other range's and to the mean-field 2. The NN
+# exponent is the recorded G21 value unless B3 ran here.
+if any(in(BENCHES), ("B5", "B6"))
+    println("\nG21b nearest-reference check (two-ion only; references at L = $L):")
+    nn = haskey(allfits, "B3") ? (allfits["B3"].n, allfits["B3"].σn, "this run") :
+         (G21_B3_N..., "G21 log, not rerun")
+    meas = ["NN (6)" => (nn[1], nn[2], N2, nn[3])]
+    for k in ("B5", "B6")
+        haskey(allfits, k) || continue
+        push!(meas, "$k ($(length(offsets(RANGE_R2[k]))))" =>
+                    (allfits[k].n, allfits[k].σn, N2R[k], "this run"))
+    end
+    refs = [[v[3] for (_, v) in meas]; 2.0]
+    for (lab, (n, σ, nr, src)) in meas
+        others = filter(!=(nr), refs)
+        okc = all(abs(n - nr) < abs(n - o) for o in others)
+        pf("  %-8s n = %.4f ± %.4f (%s): own n_ref %.4f (dev %+.4f); nearest other " *
+           "%.4f (dev %+.4f)  %s\n", lab, n, σ, src, nr, n - nr,
+           others[argmin(abs.(n .- others))], n - others[argmin(abs.(n .- others))],
+           okc ? "ok" : "FAIL")
+        global allok &= okc
+    end
+end
 @printf("\nG21 verdict: %s (total MC wall %.1f min)\n", allok ? "PASS" : "FAIL",
         t_total / 60)
