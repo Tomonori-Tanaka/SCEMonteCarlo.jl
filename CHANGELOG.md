@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Maintenance
+
+- **Julia 1.13 support** (2026-12-11): the test-only JET bound is widened to
+  `0.11, 0.12, 0.13` (JET 0.11 does not install on Julia 1.13), CI runs the suite
+  on Julia 1.12 and 1.13, and the G15 regression pins — which Julia 1.13.5
+  reproduces without a recapture — are compared on both.
+
 ### Documentation
 
 - **Constrained-MC literature reproduction, gate G21** (2026-11-22):

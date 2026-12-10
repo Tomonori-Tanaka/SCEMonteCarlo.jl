@@ -14,12 +14,14 @@
 # commit), SCEFitting 4d2f86e, Julia 1.12.7, macOS 15.7 (Apple silicon, arm64),
 # 2026-11-21, `JULIA_NUM_THREADS = 4` (the results do not depend on the thread
 # count). The refactored code reproduced every value bitwise on the same machine.
+# Julia 1.13.5 (same machine, 2026-12-11) reproduces every value within the rtol
+# below without a recapture, so the platform class now includes Julia 1.13.
 # `mc_or` runs three temperatures with `carryover = false` so that the
 # uniform-random restart is drawn twice: with one restart, a restart drawn from a
 # COPY of the chain stream (not advancing it) is invisible.
 #
 # Platform scope: compared only on the capture platform class (macOS, aarch64,
-# Julia 1.12) and skipped elsewhere. A trajectory is not portable at rtol: a
+# Julia 1.12 or 1.13) and skipped elsewhere. A trajectory is not portable at rtol: a
 # rounding-level difference of one ΔE (another libm, another CPU's FMA use) can
 # flip one accept decision, which changes the RNG consumption from then on and
 # moves the whole trajectory by O(1). On the capture class the comparison is at
@@ -39,7 +41,7 @@ const _G15_OBSERVABLES = (:energy, :energy2, :m, :absm, :m2, :m4, :sublattice_m)
 const _G15_EVALUABLES = (:specific_heat, :susceptibility, :binder)
 
 const _G15_PLATFORM = Sys.isapple() && Sys.ARCH === :aarch64 &&
-                      VERSION.major == 1 && VERSION.minor == 12
+                      VERSION.major == 1 && VERSION.minor in (12, 13)
 
 # The pinned model: a frozen copy of the F3a fixture as captured (`_f3a_terms`,
 # fixtures_cmc.jl, at 6cc6771), so an edit of the shared constrained-MC fixtures
@@ -494,7 +496,7 @@ _g15_close(a, b) = isapprox(a, b; rtol = 1e-10)
 
 @testset "G15: regression pins of run_mc / run_pt (change detector)" begin
     if !_G15_PLATFORM
-        @info "G15 pins skipped: captured on macOS / aarch64 / Julia 1.12, and a " *
+        @info "G15 pins skipped: captured on macOS / aarch64 / Julia 1.12–1.13, and a " *
               "trajectory is not portable across platforms (one rounding-level ΔE " *
               "difference flips an accept decision and changes the RNG consumption)"
         @test_skip false

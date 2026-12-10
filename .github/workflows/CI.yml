@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ["1.12"]
+        version: ["1.12", "1.13"]
         os: [ubuntu-latest, macos-latest]
     steps:
       # SCEFitting is a path-dev dependency; check both repos out as SIBLINGS. The
@@ -83,7 +83,7 @@ jobs:
           path: SCEFitting.jl
       - uses: julia-actions/setup-julia@v2
         with:
-          version: "1.12"
+          version: "1.13"
       - uses: julia-actions/cache@v2
       # `Pkg.test()` never builds the docs, so a docstring that silently detached
       # from its function — or an `@docs` block naming something undocumented —

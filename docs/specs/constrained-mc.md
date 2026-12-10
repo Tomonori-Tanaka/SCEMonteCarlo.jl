@@ -222,7 +222,7 @@ testset of `test/unit/test_cmc_driver.jl` (the restored configuration against th
 default pattern written from the weights, every stream compared with a copy) and
 D4d (through `run_cmc`: the first measured configuration of the second temperature
 lies within one sweep of the default pattern). The G15 pins are compared only on
-their capture platform class (macOS / aarch64 / Julia 1.12): a trajectory is not
+their capture platform class (macOS / aarch64 / Julia 1.12 or 1.13): a trajectory is not
 portable — one rounding-level ΔE difference flips an accept decision and changes
 the RNG consumption. The single-chain driver and the lane method share their
 doors through `_cmc_setup(H, constraint, init) -> (rc, start)` (resolution, then
